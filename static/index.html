@@ -1,0 +1,1075 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<title>ExamScan — Leitor de Folhas</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"/>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Mono:wght@300;400;500&family=Inter:wght@400;500&display=swap" rel="stylesheet"/>
+<style>
+/* ============================================================
+   DESIGN SYSTEM — ExamScan
+   Aesthetic: Industrial precision + neon accent
+   ============================================================ */
+:root {
+  --bg:        #0b0c10;
+  --surface:   #13151c;
+  --card:      #1a1d27;
+  --border:    #252836;
+  --accent:    #00e5a0;
+  --accent2:   #7b61ff;
+  --danger:    #ff4d6d;
+  --warn:      #ffb547;
+  --text:      #e8eaf0;
+  --muted:     #6b7280;
+  --font-display: 'Syne', sans-serif;
+  --font-mono:    'DM Mono', monospace;
+  --font-body:    'Inter', sans-serif;
+  --radius:    12px;
+  --radius-sm: 8px;
+  --shadow:    0 4px 24px rgba(0,0,0,0.5);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: var(--bg); }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+/* ── LAYOUT ── */
+.app { display: flex; flex-direction: column; min-height: 100vh; }
+
+/* ── HEADER ── */
+header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 16px 20px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  position: sticky; top: 0; z-index: 100;
+  backdrop-filter: blur(12px);
+}
+.logo {
+  font-family: var(--font-display);
+  font-weight: 800; font-size: 22px;
+  letter-spacing: -0.5px;
+  color: var(--text);
+}
+.logo span { color: var(--accent); }
+.header-status {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+}
+.dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--muted);
+  transition: background 0.3s;
+}
+.dot.online  { background: var(--accent); box-shadow: 0 0 8px var(--accent); }
+.dot.offline { background: var(--danger); }
+
+/* ── NAV TABS ── */
+nav {
+  display: flex;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+nav::-webkit-scrollbar { display: none; }
+.tab {
+  flex: 0 0 auto;
+  padding: 14px 20px;
+  font-family: var(--font-display);
+  font-size: 13px; font-weight: 600;
+  color: var(--muted);
+  cursor: pointer;
+  border-bottom: 2px solid transparent;
+  transition: all 0.2s;
+  white-space: nowrap;
+  background: none; border-top: none; border-left: none; border-right: none;
+}
+.tab.active  { color: var(--accent); border-bottom-color: var(--accent); }
+.tab:hover:not(.active) { color: var(--text); }
+
+/* ── MAIN ── */
+main { flex: 1; padding: 20px; max-width: 900px; margin: 0 auto; width: 100%; }
+
+/* ── VIEWS ── */
+.view { display: none; }
+.view.active { display: block; }
+
+/* ── SECTION TITLE ── */
+.section-title {
+  font-family: var(--font-display);
+  font-size: 20px; font-weight: 700;
+  margin-bottom: 20px;
+  display: flex; align-items: center; gap: 10px;
+}
+.section-title .icon { font-size: 22px; }
+
+/* ── CARDS GRID (stats) ── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.stat-card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 18px 16px;
+  transition: transform 0.15s, box-shadow 0.15s;
+}
+.stat-card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+.stat-num {
+  font-family: var(--font-display);
+  font-size: 32px; font-weight: 800;
+  color: var(--accent);
+  line-height: 1;
+}
+.stat-label {
+  font-size: 11px; color: var(--muted);
+  margin-top: 6px; text-transform: uppercase; letter-spacing: 0.8px;
+}
+.stat-card.danger .stat-num  { color: var(--danger); }
+.stat-card.warn   .stat-num  { color: var(--warn); }
+.stat-card.purple .stat-num  { color: var(--accent2); }
+
+/* ── UPLOAD AREA ── */
+.upload-area {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius);
+  padding: 40px 20px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.25s;
+  background: var(--card);
+  margin-bottom: 20px;
+  position: relative;
+}
+.upload-area:hover, .upload-area.drag-over {
+  border-color: var(--accent);
+  background: rgba(0,229,160,0.04);
+}
+.upload-icon { font-size: 48px; margin-bottom: 12px; }
+.upload-text {
+  font-family: var(--font-display);
+  font-size: 16px; font-weight: 600; color: var(--text);
+}
+.upload-sub { font-size: 13px; color: var(--muted); margin-top: 6px; }
+.upload-area input[type=file] {
+  position: absolute; inset: 0; opacity: 0; cursor: pointer;
+}
+.preview-img {
+  max-width: 100%; max-height: 280px;
+  border-radius: var(--radius-sm);
+  margin: 16px auto 0;
+  display: block;
+  object-fit: contain;
+}
+
+/* ── BUTTON ── */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px 24px;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-display);
+  font-size: 14px; font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  border: none;
+  text-decoration: none;
+}
+.btn-primary {
+  background: var(--accent); color: #000;
+}
+.btn-primary:hover { filter: brightness(1.1); transform: translateY(-1px); }
+.btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; }
+.btn-outline {
+  background: transparent; color: var(--text);
+  border: 1px solid var(--border);
+}
+.btn-outline:hover { border-color: var(--accent); color: var(--accent); }
+.btn-danger {
+  background: transparent; color: var(--danger);
+  border: 1px solid var(--danger);
+}
+.btn-danger:hover { background: var(--danger); color: #fff; }
+.btn-sm { padding: 7px 14px; font-size: 12px; }
+.btn-full { width: 100%; }
+
+/* ── SPINNER ── */
+.spinner {
+  width: 20px; height: 20px;
+  border: 2px solid rgba(0,229,160,0.2);
+  border-top-color: var(--accent);
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+  display: inline-block;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* ── RESULT CARD ── */
+.result-panel {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  overflow: hidden;
+  animation: fadeUp 0.35s ease;
+}
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(16px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+.result-header {
+  background: var(--surface);
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.result-header h3 {
+  font-family: var(--font-display);
+  font-size: 16px; font-weight: 700;
+}
+.badge {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 4px 10px; border-radius: 20px;
+  font-size: 11px; font-weight: 600;
+  text-transform: uppercase; letter-spacing: 0.5px;
+}
+.badge-ok      { background: rgba(0,229,160,0.15); color: var(--accent); }
+.badge-danger  { background: rgba(255,77,109,0.15); color: var(--danger); }
+.badge-warn    { background: rgba(255,181,71,0.15); color: var(--warn); }
+.badge-demo    { background: rgba(123,97,255,0.15); color: var(--accent2); }
+
+.result-body { padding: 20px; }
+
+.info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+  margin-bottom: 20px;
+}
+.info-item label {
+  display: block; font-size: 10px; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 4px;
+}
+.info-item .val {
+  font-family: var(--font-mono); font-size: 15px; color: var(--text);
+}
+.info-item .val.code { color: var(--accent); font-size: 18px; letter-spacing: 2px; }
+
+/* ── RESPOSTAS GRID ── */
+.resp-section h4 {
+  font-family: var(--font-display);
+  font-size: 13px; font-weight: 700; color: var(--muted);
+  text-transform: uppercase; letter-spacing: 1px;
+  margin-bottom: 12px;
+}
+.resp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(64px, 1fr));
+  gap: 6px;
+  margin-bottom: 20px;
+}
+.resp-cell {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px 4px;
+  text-align: center;
+}
+.resp-cell .q-num {
+  font-size: 9px; color: var(--muted); font-family: var(--font-mono);
+  margin-bottom: 2px;
+}
+.resp-cell .q-alt {
+  font-family: var(--font-mono); font-size: 17px; font-weight: 500;
+  color: var(--accent);
+}
+.resp-cell .q-alt.null { color: var(--danger); font-size: 14px; }
+.resp-cell.correct { border-color: var(--accent); background: rgba(0,229,160,0.06); }
+.resp-cell.wrong   { border-color: var(--danger); background: rgba(255,77,109,0.06); }
+.resp-cell.correct .q-alt { color: var(--accent); }
+.resp-cell.wrong   .q-alt { color: var(--danger); }
+
+/* ── HISTÓRICO ── */
+.hist-list { display: flex; flex-direction: column; gap: 10px; }
+.hist-item {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  display: flex; align-items: center; gap: 14px;
+  cursor: pointer;
+  transition: all 0.18s;
+}
+.hist-item:hover { border-color: var(--accent); background: rgba(0,229,160,0.03); }
+.hist-avatar {
+  width: 42px; height: 42px; border-radius: 10px;
+  background: var(--surface);
+  display: flex; align-items: center; justify-content: center;
+  font-size: 18px; flex-shrink: 0;
+}
+.hist-info { flex: 1; min-width: 0; }
+.hist-nome {
+  font-family: var(--font-display); font-size: 14px; font-weight: 700;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.hist-meta {
+  font-size: 11px; color: var(--muted); margin-top: 3px;
+  font-family: var(--font-mono);
+}
+.hist-badges { display: flex; gap: 6px; flex-shrink: 0; }
+
+/* ── BARRA DE PESQUISA ── */
+.search-bar {
+  display: flex; gap: 10px; margin-bottom: 16px;
+}
+.input {
+  flex: 1;
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 10px 14px;
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 14px;
+  outline: none;
+  transition: border-color 0.2s;
+}
+.input:focus { border-color: var(--accent); }
+.input::placeholder { color: var(--muted); }
+
+/* ── PAGINAÇÃO ── */
+.pagination {
+  display: flex; align-items: center; justify-content: center;
+  gap: 10px; margin-top: 20px;
+  font-family: var(--font-mono); font-size: 13px; color: var(--muted);
+}
+
+/* ── CHART SIMPLES (bar) ── */
+.mini-chart { margin-top: 16px; }
+.chart-bar-row {
+  display: flex; align-items: center; gap: 10px;
+  margin-bottom: 8px;
+}
+.chart-label {
+  font-size: 11px; color: var(--muted);
+  width: 120px; flex-shrink: 0;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  text-align: right;
+}
+.chart-track {
+  flex: 1; background: var(--surface);
+  border-radius: 4px; height: 12px; overflow: hidden;
+}
+.chart-fill {
+  height: 100%; border-radius: 4px;
+  background: linear-gradient(90deg, var(--accent2), var(--accent));
+  transition: width 0.8s ease;
+}
+.chart-val {
+  font-family: var(--font-mono); font-size: 11px; color: var(--muted);
+  width: 28px; text-align: right; flex-shrink: 0;
+}
+
+/* ── TIMELINE ── */
+.timeline-grid {
+  display: flex; gap: 6px; align-items: flex-end;
+  height: 80px; margin-top: 12px;
+}
+.tl-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.tl-bar {
+  background: var(--accent2);
+  width: 100%; border-radius: 3px 3px 0 0;
+  opacity: 0.7;
+  transition: opacity 0.2s, background 0.2s;
+  min-height: 3px;
+}
+.tl-bar:hover { opacity: 1; background: var(--accent); }
+.tl-label { font-size: 9px; color: var(--muted); font-family: var(--font-mono); }
+
+/* ── MODAL ── */
+.modal-overlay {
+  position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+  z-index: 200; display: flex; align-items: center; justify-content: center;
+  padding: 20px;
+  animation: fadeIn 0.2s;
+}
+@keyframes fadeIn { from { opacity:0 } to { opacity:1 } }
+.modal-overlay.hidden { display: none; }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  width: 100%; max-width: 560px;
+  max-height: 90vh; overflow-y: auto;
+  animation: scaleIn 0.22s ease;
+}
+@keyframes scaleIn { from { transform: scale(0.96); opacity:0 } to { transform: scale(1); opacity:1 } }
+.modal-header {
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+  display: flex; align-items: center; justify-content: space-between;
+}
+.modal-header h3 { font-family: var(--font-display); font-size: 16px; font-weight: 700; }
+.modal-body { padding: 20px; }
+.close-btn {
+  background: none; border: none; color: var(--muted);
+  font-size: 20px; cursor: pointer; padding: 4px;
+  transition: color 0.15s;
+}
+.close-btn:hover { color: var(--text); }
+
+/* ── TOAST ── */
+#toast {
+  position: fixed; bottom: 24px; right: 20px; z-index: 300;
+  background: var(--card); border: 1px solid var(--border);
+  border-radius: var(--radius-sm); padding: 12px 18px;
+  font-size: 13px; box-shadow: var(--shadow);
+  animation: fadeUp 0.3s ease;
+  max-width: 300px;
+  display: none;
+}
+#toast.show { display: block; }
+#toast.success { border-color: var(--accent); color: var(--accent); }
+#toast.error   { border-color: var(--danger); color: var(--danger); }
+
+/* ── EMPTY STATE ── */
+.empty {
+  text-align: center; padding: 60px 20px;
+  font-family: var(--font-mono); color: var(--muted);
+}
+.empty .empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+/* ── GABARITO ── */
+.alt-btn-row { display: flex; gap: 6px; }
+.alt-btn {
+  width: 36px; height: 36px; border-radius: 8px;
+  background: var(--surface); border: 1px solid var(--border);
+  color: var(--muted); font-family: var(--font-mono); font-size: 14px;
+  cursor: pointer; transition: all 0.15s;
+}
+.alt-btn.sel { background: var(--accent); border-color: var(--accent); color: #000; font-weight: 700; }
+.gabarito-grid {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 8px; max-height: 400px; overflow-y: auto;
+}
+.gabarito-row {
+  display: flex; align-items: center; gap: 10px;
+  padding: 6px 0;
+}
+.gabarito-row .q-lbl {
+  font-family: var(--font-mono); font-size: 12px; color: var(--muted);
+  width: 28px; flex-shrink: 0;
+}
+
+/* ── RESPONSIVO ── */
+@media (max-width: 600px) {
+  main { padding: 14px; }
+  .stats-grid { grid-template-columns: repeat(2, 1fr); }
+  .resp-grid  { grid-template-columns: repeat(auto-fill, minmax(52px, 1fr)); }
+  .info-grid  { grid-template-columns: 1fr 1fr; }
+  .hist-badges { flex-direction: column; gap: 4px; }
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+<!-- HEADER -->
+<header>
+  <div class="logo">Exam<span>Scan</span></div>
+  <div class="header-status">
+    <div class="dot" id="statusDot"></div>
+    <span id="statusText">verificando...</span>
+  </div>
+</header>
+
+<!-- NAV -->
+<nav>
+  <button class="tab active" onclick="switchTab('scan')">📷 Escanear</button>
+  <button class="tab" onclick="switchTab('history')">📋 Histórico</button>
+  <button class="tab" onclick="switchTab('stats')">📊 Estatísticas</button>
+  <button class="tab" onclick="switchTab('gabaritos')">✅ Gabaritos</button>
+</nav>
+
+<main>
+
+  <!-- ═══ VIEW: SCAN ═══ -->
+  <div class="view active" id="view-scan">
+    <div class="section-title"><span class="icon">📷</span> Nova Leitura</div>
+
+    <div class="upload-area" id="uploadArea"
+         ondragover="event.preventDefault(); this.classList.add('drag-over')"
+         ondragleave="this.classList.remove('drag-over')"
+         ondrop="handleDrop(event)">
+      <input type="file" id="fileInput" accept="image/*" onchange="handleFile(this.files[0])"/>
+      <div class="upload-icon">🗂️</div>
+      <div class="upload-text">Arraste a folha ou clique para selecionar</div>
+      <div class="upload-sub">JPG, PNG — retratos nítidos ≥ 3000px</div>
+      <img id="previewImg" class="preview-img" style="display:none"/>
+    </div>
+
+    <button class="btn btn-primary btn-full" id="processBtn" onclick="processar()" disabled>
+      <span id="btnIcon">⚡</span> Processar Folha
+    </button>
+
+    <div id="resultArea" style="margin-top:24px;"></div>
+  </div>
+
+  <!-- ═══ VIEW: HISTÓRICO ═══ -->
+  <div class="view" id="view-history">
+    <div class="section-title"><span class="icon">📋</span> Histórico</div>
+
+    <div class="search-bar">
+      <input class="input" id="searchInput" type="text" placeholder="Buscar por nome ou código…"
+             oninput="debounceSearch()"/>
+      <button class="btn btn-outline" onclick="carregarHistorico()">🔄</button>
+    </div>
+
+    <div id="histList" class="hist-list">
+      <div class="empty"><div class="empty-icon">📂</div>Carregando…</div>
+    </div>
+
+    <div class="pagination" id="pagination"></div>
+  </div>
+
+  <!-- ═══ VIEW: ESTATÍSTICAS ═══ -->
+  <div class="view" id="view-stats">
+    <div class="section-title"><span class="icon">📊</span> Estatísticas</div>
+
+    <div class="stats-grid" id="statsGrid">
+      <div class="stat-card"><div class="stat-num">—</div><div class="stat-label">Total</div></div>
+    </div>
+
+    <div style="display:grid; gap:16px; grid-template-columns: repeat(auto-fill,minmax(280px,1fr));">
+      <div class="result-panel">
+        <div class="result-header"><h3>Por Disciplina</h3></div>
+        <div class="result-body"><div class="mini-chart" id="discChart"></div></div>
+      </div>
+      <div class="result-panel">
+        <div class="result-header"><h3>Leituras por Dia</h3></div>
+        <div class="result-body"><div class="timeline-grid" id="timelineChart"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══ VIEW: GABARITOS ═══ -->
+  <div class="view" id="view-gabaritos">
+    <div class="section-title"><span class="icon">✅</span> Gabaritos</div>
+
+    <button class="btn btn-primary" onclick="abrirNovoGabarito()" style="margin-bottom:16px">
+      + Novo Gabarito
+    </button>
+
+    <div id="gabaritosLista" class="hist-list">
+      <div class="empty"><div class="empty-icon">📝</div>Nenhum gabarito cadastrado</div>
+    </div>
+  </div>
+
+</main>
+</div>
+
+<!-- ═══ MODAL: DETALHE LEITURA ═══ -->
+<div class="modal-overlay hidden" id="detalheModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Detalhe da Leitura</h3>
+      <button class="close-btn" onclick="fecharModal('detalheModal')">✕</button>
+    </div>
+    <div class="modal-body" id="detalheBody"></div>
+  </div>
+</div>
+
+<!-- ═══ MODAL: NOVO GABARITO ═══ -->
+<div class="modal-overlay hidden" id="gabModal">
+  <div class="modal">
+    <div class="modal-header">
+      <h3>Novo Gabarito</h3>
+      <button class="close-btn" onclick="fecharModal('gabModal')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="margin-bottom:14px">
+        <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:6px">NOME DO GABARITO</label>
+        <input class="input" id="gabNome" placeholder="Ex.: Turma A — Julho 2025" style="width:100%"/>
+      </div>
+      <div style="margin-bottom:14px">
+        <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:6px">DISCIPLINA 1 (Q1–40)</label>
+        <input class="input" id="gabDisc1" placeholder="Matemática I" style="width:100%"/>
+      </div>
+      <div style="margin-bottom:14px">
+        <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:6px">DISCIPLINA 2 (Q41–80)</label>
+        <input class="input" id="gabDisc2" placeholder="Física I" style="width:100%"/>
+      </div>
+      <div style="margin-bottom:16px">
+        <label style="font-size:11px;color:var(--muted);display:block;margin-bottom:10px">RESPOSTAS — clique para selecionar</label>
+        <div id="gabGrid" class="gabarito-grid"></div>
+      </div>
+      <button class="btn btn-primary btn-full" onclick="salvarGabarito()">💾 Salvar Gabarito</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<script>
+// ============================================================
+// STATE
+// ============================================================
+const API = "https://bloodless-noncoincidentally-sierra.ngrok-free.dev";  // URL base da API
+let currentFile    = null;
+let histPage       = 1;
+let histTotal      = 0;
+let histSearch     = "";
+let searchTimer    = null;
+let gabRespostas   = {};  // {q: alt}
+
+// ============================================================
+// INIT
+// ============================================================
+document.addEventListener("DOMContentLoaded", () => {
+  checkHealth();
+  carregarHistorico();
+  carregarEstatisticas();
+  carregarGabaritos();
+  buildGabGrid();
+});
+
+// ============================================================
+// TABS
+// ============================================================
+function switchTab(id) {
+  document.querySelectorAll(".tab").forEach((t,i) => {
+    const ids = ["scan","history","stats","gabaritos"];
+    t.classList.toggle("active", ids[i] === id);
+  });
+  document.querySelectorAll(".view").forEach(v => {
+    v.classList.toggle("active", v.id === "view-" + id);
+  });
+  if (id === "history") carregarHistorico();
+  if (id === "stats")   carregarEstatisticas();
+  if (id === "gabaritos") carregarGabaritos();
+}
+
+// ============================================================
+// HEALTH CHECK
+// ============================================================
+async function checkHealth() {
+  try {
+    const r = await fetch(`${API}/api/health`);
+    const d = await r.json();
+    document.getElementById("statusDot").className  = "dot online";
+    document.getElementById("statusText").textContent = d.reader ? "OCR ativo" : "modo demo";
+  } catch {
+    document.getElementById("statusDot").className  = "dot offline";
+    document.getElementById("statusText").textContent = "offline";
+  }
+}
+
+// ============================================================
+// UPLOAD & PREVIEW
+// ============================================================
+function handleFile(file) {
+  if (!file) return;
+  currentFile = file;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const img = document.getElementById("previewImg");
+    img.src = e.target.result;
+    img.style.display = "block";
+  };
+  reader.readAsDataURL(file);
+  document.getElementById("processBtn").disabled = false;
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById("uploadArea").classList.remove("drag-over");
+  const file = e.dataTransfer.files[0];
+  if (file && file.type.startsWith("image/")) handleFile(file);
+}
+
+// ============================================================
+// PROCESSAR
+// ============================================================
+async function processar() {
+  if (!currentFile) return;
+  const btn  = document.getElementById("processBtn");
+  const icon = document.getElementById("btnIcon");
+  btn.disabled = true;
+  icon.innerHTML = '<span class="spinner"></span>';
+
+  try {
+    const fd = new FormData();
+    fd.append("imagem", currentFile);
+    const r = await fetch(`${API}/api/processar`, { method: "POST", body: fd });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.erro || "Erro desconhecido");
+    renderResultado(d);
+    showToast("Folha processada com sucesso!", "success");
+  } catch(e) {
+    showToast("Erro: " + e.message, "error");
+  } finally {
+    btn.disabled = false;
+    icon.innerHTML = "⚡";
+  }
+}
+
+// ============================================================
+// RENDER RESULTADO
+// ============================================================
+function renderResultado(d) {
+  const area = document.getElementById("resultArea");
+  const status = d.status === "demo" ? "demo" :
+                 d.fraude  ? "danger" :
+                 d.ausente ? "warn"   : "ok";
+  const statusLabel = d.status === "demo" ? "Demo" :
+                      d.fraude ? "Fraude" :
+                      d.ausente ? "Ausente" : "OK";
+
+  area.innerHTML = `
+    <div class="result-panel">
+      <div class="result-header">
+        <h3>Resultado</h3>
+        <span class="badge badge-${status}">${statusLabel}</span>
+      </div>
+      <div class="result-body">
+        <div class="info-grid">
+          <div class="info-item">
+            <label>Nome</label>
+            <div class="val">${d.nome_completo || "—"}</div>
+          </div>
+          <div class="info-item">
+            <label>Código</label>
+            <div class="val code">${d.codigo_candidato || "—"}</div>
+          </div>
+          <div class="info-item">
+            <label>Disciplina 1</label>
+            <div class="val">${d.exame_integrado?.disciplina_1 || "—"}</div>
+          </div>
+          <div class="info-item">
+            <label>Disciplina 2</label>
+            <div class="val">${d.exame_integrado?.disciplina_2 || "—"}</div>
+          </div>
+        </div>
+        ${renderRespostas(d.respostas)}
+        <div style="margin-top:16px; display:flex; gap:10px; flex-wrap:wrap">
+          <button class="btn btn-outline btn-sm" onclick="verDetalhe('${d.id}')">🔍 Ver Detalhe</button>
+        </div>
+      </div>
+    </div>`;
+}
+
+function renderRespostas(respostas, gabarito) {
+  if (!respostas) return "";
+  let html = "";
+  for (const [disc, qmap] of Object.entries(respostas)) {
+    if (!qmap || Object.keys(qmap).length === 0) continue;
+    const label = disc === "disciplina_1" ? "Disciplina 1" : "Disciplina 2";
+    html += `<div class="resp-section"><h4>${label}</h4><div class="resp-grid">`;
+    for (const [q, alt] of Object.entries(qmap).sort((a,b) => parseInt(a)-parseInt(b))) {
+      let cls = "";
+      if (gabarito && gabarito[disc]) {
+        cls = gabarito[disc][q] === alt ? "correct" : "wrong";
+      }
+      html += `<div class="resp-cell ${cls}">
+        <div class="q-num">Q${q}</div>
+        <div class="q-alt ${!alt ? 'null' : ''}">${alt || "?"}</div>
+      </div>`;
+    }
+    html += `</div></div>`;
+  }
+  return html;
+}
+
+// ============================================================
+// HISTÓRICO
+// ============================================================
+async function carregarHistorico() {
+  const q = document.getElementById("searchInput")?.value || "";
+  histSearch = q;
+  try {
+    const r = await fetch(`${API}/api/leituras?page=${histPage}&per=15&q=${encodeURIComponent(q)}`);
+    const d = await r.json();
+    histTotal = d.total;
+    renderHistorico(d.items, d.total, d.page, d.per);
+  } catch(e) {
+    document.getElementById("histList").innerHTML =
+      `<div class="empty"><div class="empty-icon">⚠️</div>${e.message}</div>`;
+  }
+}
+
+function renderHistorico(items, total, page, per) {
+  const el = document.getElementById("histList");
+  if (!items.length) {
+    el.innerHTML = `<div class="empty"><div class="empty-icon">📂</div>Nenhuma leitura encontrada</div>`;
+  } else {
+    el.innerHTML = items.map(it => {
+      const icon = it.fraude ? "🚨" : it.ausente ? "❌" : "✅";
+      const ts   = new Date(it.criado_em).toLocaleString("pt-MZ");
+      const badges = [
+        it.fraude  ? `<span class="badge badge-danger">Fraude</span>` : "",
+        it.ausente ? `<span class="badge badge-warn">Ausente</span>`  : "",
+        it.status === "demo" ? `<span class="badge badge-demo">Demo</span>` : "",
+      ].filter(Boolean).join("");
+      return `
+        <div class="hist-item" onclick="verDetalhe('${it.id}')">
+          <div class="hist-avatar">${icon}</div>
+          <div class="hist-info">
+            <div class="hist-nome">${it.nome || "Sem nome"}</div>
+            <div class="hist-meta">${it.codigo || "—"} · ${ts}</div>
+            <div class="hist-meta" style="margin-top:2px">${it.disciplina1 || ""} ${it.disciplina2 ? "/ " + it.disciplina2 : ""}</div>
+          </div>
+          <div class="hist-badges">${badges}</div>
+        </div>`;
+    }).join("");
+  }
+
+  // Paginação
+  const pages = Math.ceil(total / per);
+  const pag = document.getElementById("pagination");
+  if (pages <= 1) { pag.innerHTML = ""; return; }
+  pag.innerHTML = `
+    <button class="btn btn-outline btn-sm" onclick="changePage(${page-1})" ${page<=1?"disabled":""}>‹</button>
+    <span>${page} / ${pages} (${total})</span>
+    <button class="btn btn-outline btn-sm" onclick="changePage(${page+1})" ${page>=pages?"disabled":""}>›</button>`;
+}
+
+function changePage(p) { histPage = p; carregarHistorico(); }
+
+function debounceSearch() {
+  clearTimeout(searchTimer);
+  searchTimer = setTimeout(() => { histPage = 1; carregarHistorico(); }, 350);
+}
+
+// ============================================================
+// DETALHE
+// ============================================================
+async function verDetalhe(id) {
+  try {
+    const r = await fetch(`${API}/api/leituras/${id}`);
+    const d = await r.json();
+    const status = d.fraude ? "danger" : d.ausente ? "warn" : d.status === "demo" ? "demo" : "ok";
+    const ts = new Date(d.criado_em).toLocaleString("pt-MZ");
+
+    let imgHtml = "";
+    if (d.imagem_b64) {
+      imgHtml = `<img src="data:image/jpeg;base64,${d.imagem_b64}"
+                      style="max-width:100%;border-radius:8px;margin-bottom:16px;max-height:300px;object-fit:contain;display:block"/>`;
+    }
+
+    document.getElementById("detalheBody").innerHTML = `
+      ${imgHtml}
+      <div style="display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap">
+        <span class="badge badge-${status}">${d.fraude?"Fraude":d.ausente?"Ausente":d.status==="demo"?"Demo":"OK"}</span>
+      </div>
+      <div class="info-grid" style="margin-bottom:16px">
+        <div class="info-item"><label>Nome</label><div class="val">${d.nome_completo||"—"}</div></div>
+        <div class="info-item"><label>Código</label><div class="val code">${d.codigo_candidato||"—"}</div></div>
+        <div class="info-item"><label>Disciplina 1</label><div class="val">${d.exame_integrado?.disciplina_1||d.disciplina1||"—"}</div></div>
+        <div class="info-item"><label>Disciplina 2</label><div class="val">${d.exame_integrado?.disciplina_2||d.disciplina2||"—"}</div></div>
+        <div class="info-item"><label>Data</label><div class="val" style="font-size:12px">${ts}</div></div>
+      </div>
+      ${renderRespostas(d.respostas)}
+      <div style="margin-top:16px;display:flex;gap:10px">
+        <button class="btn btn-danger btn-sm" onclick="deletarLeitura('${d.id}')">🗑 Excluir</button>
+      </div>`;
+    abrirModal("detalheModal");
+  } catch(e) { showToast("Erro ao carregar detalhe", "error"); }
+}
+
+async function deletarLeitura(id) {
+  if (!confirm("Excluir esta leitura?")) return;
+  await fetch(`${API}/api/leituras/${id}`, { method: "DELETE" });
+  fecharModal("detalheModal");
+  carregarHistorico();
+  showToast("Leitura excluída", "success");
+}
+
+// ============================================================
+// ESTATÍSTICAS
+// ============================================================
+async function carregarEstatisticas() {
+  try {
+    const r = await fetch(`${API}/api/estatisticas`);
+    const d = await r.json();
+
+    document.getElementById("statsGrid").innerHTML = `
+      <div class="stat-card">
+        <div class="stat-num">${d.total}</div>
+        <div class="stat-label">Total</div>
+      </div>
+      <div class="stat-card danger">
+        <div class="stat-num">${d.fraudes}</div>
+        <div class="stat-label">Fraudes</div>
+      </div>
+      <div class="stat-card warn">
+        <div class="stat-num">${d.ausentes}</div>
+        <div class="stat-label">Ausentes</div>
+      </div>
+      <div class="stat-card purple">
+        <div class="stat-num">${Math.max(0, d.total - d.fraudes - d.ausentes)}</div>
+        <div class="stat-label">Válidos</div>
+      </div>`;
+
+    // Gráfico disciplinas
+    const maxD = Math.max(...(d.por_disciplina.map(x=>x.n)), 1);
+    document.getElementById("discChart").innerHTML =
+      (d.por_disciplina.length ? d.por_disciplina : [{disc:"Sem dados",n:0}]).map(x => `
+        <div class="chart-bar-row">
+          <div class="chart-label">${x.disc}</div>
+          <div class="chart-track"><div class="chart-fill" style="width:${x.n/maxD*100}%"></div></div>
+          <div class="chart-val">${x.n}</div>
+        </div>`).join("");
+
+    // Timeline
+    const dias = (d.por_dia || []).slice(0,14).reverse();
+    const maxT = Math.max(...dias.map(x=>x.n), 1);
+    document.getElementById("timelineChart").innerHTML =
+      (dias.length ? dias : Array(7).fill({dia:"—",n:0})).map(x => {
+        const pct = Math.max(x.n / maxT * 100, 3);
+        const label = x.dia ? x.dia.slice(5) : "—";
+        return `<div class="tl-col">
+          <div class="tl-bar" style="height:${pct}%" title="${x.dia}: ${x.n}"></div>
+          <div class="tl-label">${label}</div>
+        </div>`;
+      }).join("");
+  } catch(e) { console.warn("Stats error", e); }
+}
+
+// ============================================================
+// GABARITOS
+// ============================================================
+function buildGabGrid() {
+  const el = document.getElementById("gabGrid");
+  let html = "";
+  for (let q = 1; q <= 80; q++) {
+    html += `<div class="gabarito-row">
+      <span class="q-lbl">Q${q}</span>
+      <div class="alt-btn-row">
+        ${["A","B","C","D","E"].map(a => `
+          <button class="alt-btn" data-q="${q}" data-a="${a}"
+            onclick="toggleGabAlt(${q},'${a}',this)">${a}</button>
+        `).join("")}
+      </div>
+    </div>`;
+  }
+  el.innerHTML = html;
+}
+
+function toggleGabAlt(q, alt, btn) {
+  // Deselect outros da mesma questão
+  document.querySelectorAll(`.alt-btn[data-q="${q}"]`).forEach(b => b.classList.remove("sel"));
+  btn.classList.add("sel");
+  gabRespostas[q] = alt;
+}
+
+function abrirNovoGabarito() {
+  gabRespostas = {};
+  document.getElementById("gabNome").value  = "";
+  document.getElementById("gabDisc1").value = "";
+  document.getElementById("gabDisc2").value = "";
+  document.querySelectorAll(".alt-btn").forEach(b => b.classList.remove("sel"));
+  abrirModal("gabModal");
+}
+
+async function salvarGabarito() {
+  const nome = document.getElementById("gabNome").value.trim();
+  if (!nome) { showToast("Informe o nome do gabarito", "error"); return; }
+
+  // Separar D1 (1-40) e D2 (41-80)
+  const r1 = {}, r2 = {};
+  for (const [q, alt] of Object.entries(gabRespostas)) {
+    const qi = parseInt(q);
+    if (qi <= 40) r1[qi] = alt; else r2[qi] = alt;
+  }
+
+  try {
+    const resp = await fetch(`${API}/api/gabaritos`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        nome,
+        disciplina1: document.getElementById("gabDisc1").value.trim(),
+        disciplina2: document.getElementById("gabDisc2").value.trim(),
+        respostas: { disciplina_1: r1, disciplina_2: r2 },
+      }),
+    });
+    if (!resp.ok) throw new Error("Falha");
+    fecharModal("gabModal");
+    carregarGabaritos();
+    showToast("Gabarito salvo!", "success");
+  } catch(e) { showToast("Erro ao salvar gabarito", "error"); }
+}
+
+async function carregarGabaritos() {
+  try {
+    const r = await fetch(`${API}/api/gabaritos`);
+    const d = await r.json();
+    const el = document.getElementById("gabaritosLista");
+    if (!d.length) {
+      el.innerHTML = `<div class="empty"><div class="empty-icon">📝</div>Nenhum gabarito cadastrado</div>`;
+      return;
+    }
+    el.innerHTML = d.map(g => {
+      const ts = new Date(g.criado_em).toLocaleString("pt-MZ");
+      const n1 = g.respostas?.disciplina_1 ? Object.keys(g.respostas.disciplina_1).length : 0;
+      const n2 = g.respostas?.disciplina_2 ? Object.keys(g.respostas.disciplina_2).length : 0;
+      return `<div class="hist-item" style="cursor:default">
+        <div class="hist-avatar">📋</div>
+        <div class="hist-info">
+          <div class="hist-nome">${g.nome}</div>
+          <div class="hist-meta">${g.disciplina1||"D1"} / ${g.disciplina2||"D2"} — ${n1+n2} questões — ${ts}</div>
+        </div>
+        <button class="btn btn-danger btn-sm" onclick="deletarGabarito('${g.id}')">🗑</button>
+      </div>`;
+    }).join("");
+  } catch(e) { console.warn("Gabaritos error", e); }
+}
+
+async function deletarGabarito(id) {
+  if (!confirm("Excluir gabarito?")) return;
+  await fetch(`${API}/api/gabaritos/${id}`, { method: "DELETE" });
+  carregarGabaritos();
+  showToast("Gabarito excluído", "success");
+}
+
+// ============================================================
+// MODAIS
+// ============================================================
+function abrirModal(id)  { document.getElementById(id).classList.remove("hidden"); }
+function fecharModal(id) { document.getElementById(id).classList.add("hidden"); }
+document.addEventListener("click", e => {
+  if (e.target.classList.contains("modal-overlay")) {
+    e.target.classList.add("hidden");
+  }
+});
+
+// ============================================================
+// TOAST
+// ============================================================
+let toastTimer = null;
+function showToast(msg, type = "success") {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.className   = `show ${type}`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove("show"), 3000);
+}
+</script>
+</body>
+</html>
